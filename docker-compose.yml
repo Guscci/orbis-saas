@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-orbis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orbis_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-orbis}
+    ports:
+      - "5432:5432"
+    volumes:
+      - orbis-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orbis} -d ${POSTGRES_DB:-orbis}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:8080}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-orbis}:${POSTGRES_PASSWORD:-orbis_dev_password}@db:5432/${POSTGRES_DB:-orbis}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-orbis-local-docker-jwt-secret-change-me}
+      JWT_ISSUER: ${JWT_ISSUER:-orbis-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-orbis-web}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      REFRESH_COOKIE_NAME: ${REFRESH_COOKIE_NAME:-orbis_refresh}
+      REFRESH_COOKIE_PATH: ${REFRESH_COOKIE_PATH:-/}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  orbis-postgres-data:
