@@ -67,6 +67,12 @@ Reglas de gestión de equipo:
 
 Ocultar un botón en React no es una medida de seguridad. Las pruebas cubren accesos denegados, escalada de privilegios, cambios de rol inmediatos y aislamiento entre organizaciones.
 
+El dashboard aplica permisos en el servidor: `organization.read` para el resumen, `reports.read` para métricas financieras y `users.read` para el conteo del equipo. El frontend oculta las secciones sin permiso, pero la API también devuelve `null` en lugar de datos restringidos.
+
+El CRM aplica `customers.read`, `customers.write` y `customers.delete`. Un `EMPLOYEE` puede consultar clientes, pero no crearlos, editarlos ni desactivarlos. `DELETE` es una desactivación lógica: conserva el registro y sus pedidos, y la API comprueba la organización antes de modificar cualquier cliente.
+
+La cuenta `demo@orbis.test` solo se crea cuando `SEED_DEMO_DATA=true`. No debe habilitarse en producción ni reutilizarse su contraseña en entornos reales.
+
 ## Validación y entrada
 
 - Zod valida cuerpo, parámetros y consultas, con integración en OpenAPI.

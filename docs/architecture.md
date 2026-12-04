@@ -50,6 +50,8 @@ Navegador
 - `requirePermission` se declara como `preHandler` en cada ruta protegida.
 - Los permisos se recargan en cada petición; un cambio de rol no espera a que expire el access token.
 - El módulo `access` expone el catálogo de permisos, roles y gestión controlada del equipo.
+- El módulo `dashboard` compone métricas operativas y financieras en una sola lectura filtrada por organización.
+- El módulo `customers` implementa el CRM con listado paginado, búsqueda, CRUD y desactivación lógica, siempre filtrado por organización.
 - Las reglas de negocio impiden autoelevación, autodegradación y modificación de `OWNER` por roles inferiores.
 
 ## Módulos del backend
@@ -62,6 +64,7 @@ src/
 ├── modules/
 │   ├── auth/
 │   ├── access/
+│   ├── dashboard/
 │   ├── organizations/
 │   ├── memberships/
 │   ├── customers/

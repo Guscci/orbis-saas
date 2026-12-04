@@ -158,7 +158,13 @@ El seed es idempotente y crea 30 permisos agrupados por módulo y cuatro roles d
 pnpm db:seed
 ```
 
-El seed actualiza roles y permisos existentes por `slug`; no crea usuarios ni organizaciones de demostración.
+El seed actualiza roles y permisos existentes por `slug`. Con `SEED_DEMO_DATA=true` también crea de forma idempotente:
+
+- Usuario `demo@orbis.test` con rol `OWNER`.
+- Organización `ORBIS Demo`.
+- Clientes, categorías, productos, pedidos, pagos y gastos de muestra.
+
+Los datos demo están pensados solo para desarrollo y demostraciones controladas.
 
 En esta etapa `roles` no tiene `organization_id`: es un catálogo del sistema compartido entre organizaciones. La asignación ocurre en `memberships.role_id`. Si se incorporan roles personalizados por organización, el modelo necesitará una relación explícita con `organizations` y una migración de datos.
 
@@ -170,7 +176,7 @@ La API recarga el rol y sus permisos desde `memberships` y `role_permissions` en
 pnpm db:migrate          # desarrollo: crea y aplica una migración
 pnpm db:migrate:deploy   # aplica migraciones pendientes
 pnpm db:reset            # reinicia y vuelve a aplicar todo
-pnpm db:seed             # carga roles y permisos
+pnpm db:seed             # carga roles, permisos y datos demo opcionales
 pnpm db:studio           # interfaz de Prisma Studio
 ```
 
@@ -199,4 +205,4 @@ pnpm db:studio           # interfaz de Prisma Studio
 - Políticas RLS por organización.
 - Numeración secuencial de pedidos por organización sin condiciones de carrera.
 - Retención y protección de `audit_logs`.
-- Estrategia de borrado lógico para organizaciones y clientes.
+- Estrategia de borrado lógico para organizaciones. Los clientes usan desactivación lógica mediante `is_active`.

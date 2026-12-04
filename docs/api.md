@@ -292,6 +292,157 @@ Reglas:
 
 Respuesta `200`: el miembro actualizado con su nuevo rol.
 
+## Dashboard
+
+### `GET /v1/dashboard/summary`
+
+Requiere `Authorization: Bearer <access_token>` y el permiso `organization.read`. La organización se toma del contexto autenticado.
+
+Devuelve:
+
+- Clientes activos, productos activos, pedidos del mes, alertas de stock y miembros activos.
+- Ingresos, gastos, utilidad y serie mensual de seis meses cuando el rol tiene `reports.read`.
+- Últimos cinco pedidos.
+- Productos por debajo del stock mínimo.
+
+`teamMembers` es `null` si el rol no tiene `users.read`; `financials` es `null` si no tiene `reports.read`.
+
+Respuesta `200` resumida:
+
+```json
+{
+  "generatedAt": "2026-12-03T15:00:00.000Z",
+  "period": {
+    "from": "2026-12-01T00:00:00.000Z",
+    "to": "2027-01-01T00:00:00.000Z"
+  },
+  "metrics": {
+    "customers": 5,
+    "activeProducts": 6,
+    "lowStockProducts": 2,
+    "ordersThisMonth": 2,
+    "teamMembers": 1
+  },
+  "financials": {
+    "currency": "COP",
+    "revenueThisMonth": "4470830.00",
+    "expensesThisMonth": "1040000.00",
+    "netThisMonth": "3430830.00",
+    "series": [
+      {
+        "month": "2026-12",
+        "label": "dic",
+        "revenue": "4470830.00",
+        "expenses": "1040000.00"
+      }
+    ]
+  },
+  "recentOrders": [
+    {
+      "id": "uuid",
+      "number": "DEMO-0007",
+      "status": "COMPLETED",
+      "customerName": "Estudio Norte",
+      "total": "4163810.00",
+      "currency": "COP",
+      "placedAt": "2026-12-02T12:00:00.000Z",
+      "createdAt": "2026-12-03T15:00:00.000Z"
+    }
+  ],
+  "lowStockProducts": [
+    {
+      "id": "uuid",
+      "name": "Teclado mecánico",
+      "sku": "ORB-003",
+      "stock": 3,
+      "minStock": 5
+    }
+  ]
+}
+```
+
+## CRM de clientes
+
+Todas las rutas requieren `Authorization: Bearer <access_token>` y operan sobre la organización activa.
+
+| Método | Ruta                | Permiso requerido  | Descripción                             |
+| ------ | ------------------- | ------------------ | --------------------------------------- |
+| GET    | `/v1/customers`     | `customers.read`   | Lista paginada con búsqueda y filtro    |
+| GET    | `/v1/customers/:id` | `customers.read`   | Consulta un cliente                     |
+| POST   | `/v1/customers`     | `customers.write`  | Crea un cliente                         |
+| PATCH  | `/v1/customers/:id` | `customers.write`  | Actualiza campos o reactiva un cliente  |
+| DELETE | `/v1/customers/:id` | `customers.delete` | Desactiva el cliente (`isActive=false`) |
+
+### Listado
+
+```http
+GET /v1/customers?page=1&pageSize=20&search=acme&status=active&sort=updatedAt&order=desc
+Authorization: Bearer <access_token>
+```
+
+Parámetros:
+
+- `page`: entero mayor o igual a 1; por defecto `1`.
+- `pageSize`: entre 1 y 100; por defecto `20`.
+- `search`: busca en nombre, correo, teléfono, identificación tributaria y ciudad.
+- `status`: `all`, `active` o `inactive`; por defecto `all`.
+- `sort`: `name`, `createdAt` o `updatedAt`; por defecto `updatedAt`.
+- `order`: `asc` o `desc`; por defecto `desc`.
+
+Respuesta `200`:
+
+```json
+{
+  "items": [
+    {
+      "id": "uuid",
+      "name": "Comercial Andina",
+      "email": "contacto@andina.example",
+      "phone": "+57 300 123 4567",
+      "taxId": "900123456-7",
+      "address": "Calle 100 # 10-20",
+      "city": "Bogotá",
+      "notes": null,
+      "isActive": true,
+      "createdAt": "2026-12-03T15:00:00.000Z",
+      "updatedAt": "2026-12-03T15:00:00.000Z"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 20,
+  "totalPages": 1
+}
+```
+
+### Creación y actualización
+
+`POST /v1/customers` requiere `name`; el resto de campos son opcionales. `PATCH /v1/customers/:id` acepta los mismos campos de forma parcial. Los campos de texto vacíos se almacenan como `null`.
+
+```json
+{
+  "name": "Comercial Andina",
+  "email": "contacto@andina.example",
+  "phone": "+57 300 123 4567",
+  "taxId": "900123456-7",
+  "address": "Calle 100 # 10-20",
+  "city": "Bogotá",
+  "notes": "Cliente mayorista",
+  "isActive": true
+}
+```
+
+`taxId` es único por organización cuando no es `null`; un duplicado devuelve `409 CUSTOMER_TAX_ID_EXISTS`. Un cliente de otra organización devuelve `404 CUSTOMER_NOT_FOUND`.
+
+### Desactivación
+
+```http
+DELETE /v1/customers/:id
+Authorization: Bearer <access_token>
+```
+
+Responde `204`. No elimina el registro ni sus pedidos: cambia `isActive` a `false`. Se puede reactivar con `PATCH /v1/customers/:id` y `{"isActive": true}`.
+
 ## Errores
 
 Formato uniforme:
@@ -324,6 +475,8 @@ Códigos habituales:
 - `ROLE_ASSIGNMENT_DENIED`
 - `ROLE_ESCALATION_DENIED`
 - `CANNOT_CHANGE_OWN_ROLE`
+- `CUSTOMER_NOT_FOUND`
+- `CUSTOMER_TAX_ID_EXISTS`
 - `RATE_LIMITED`
 - `INTERNAL_ERROR`
 
@@ -335,7 +488,7 @@ Los detalles internos, trazas y consultas SQL no se exponen al cliente.
 - Campos en camelCase.
 - Fechas ISO 8601 en UTC.
 - Identificadores UUID.
-- Paginación por cursor para listados grandes.
+- Paginación por página (`page`, `pageSize`) en los listados.
 - Filtros explícitos, nunca concatenados sin validación.
 
 ## Límites
@@ -346,6 +499,7 @@ Los detalles internos, trazas y consultas SQL no se exponen al cliente.
 - Refresh: 30 por minuto.
 - Cambio de organización: 20 por minuto.
 - Cambio de rol de equipo: 30 por minuto.
+- Escritura y desactivación de clientes: 60 por minuto.
 
 ## Documentación
 
